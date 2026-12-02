@@ -70,7 +70,8 @@ function createApp({ dataDir = path.join(__dirname, 'data') } = {}) {
       if (url.pathname === '/api/sessions' && req.method === 'POST') {
         const body = await bodyOf(req); if (!Array.isArray(body.results) || !body.results.length || !body.results.every(r => typeof r.wordId === 'string' && typeof r.original === 'string' && typeof r.translation === 'string' && typeof r.isCorrect === 'boolean')) throw Object.assign(new Error('Некорректные результаты тестирования'), { status: 400 });
         const correct = body.results.filter(r => r.isCorrect).length; const now = new Date();
-        const session = { id: crypto.randomUUID(), date: cleanText(body.date) || localDate(now), createdAt: now.toISOString(), total: body.results.length, correct, incorrect: body.results.length - correct, results: body.results };
+        const direction = body.direction === 'translation-to-original' ? body.direction : 'original-to-translation';
+        const session = { id: crypto.randomUUID(), date: cleanText(body.date) || localDate(now), createdAt: now.toISOString(), direction, total: body.results.length, correct, incorrect: body.results.length - correct, results: body.results };
         await store.mutate('sessions', sessions => sessions.push(session)); return json(res, 201, session);
       }
       if (req.method === 'GET') {
