@@ -23,6 +23,7 @@ function labels(word) {
     : { prompt: word.translation, answer: word.original };
 }
 function setup(message = "Выберите параметры и начните спокойное повторение.") {
+  document.body.classList.remove("results-page");
   root.innerHTML = `<h1>Повторение</h1><p class="lead">${message}</p><section class="card"><label for="amount">Количество слов</label><select id="amount" style="width:100%;margin-top:8px"><option value="10">10 слов</option><option value="20">20 слов</option><option value="50">50 слов</option><option value="all" selected>Все слова</option></select><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><button id="start">Начать повторение</button><p id="review-error" class="notice error"></p></section>`;
   document.querySelector("#start").onclick = () => start();
 }
@@ -91,7 +92,8 @@ async function finish() {
     const good = answers.filter((a) => a.isCorrect),
       bad = answers.filter((a) => !a.isCorrect),
       percent = Math.round((good.length / answers.length) * 100);
-    root.innerHTML = `<h1>Результаты</h1><p class="lead">Проверено ${answers.length} · Вспомнил ${good.length} · Не вспомнил ${bad.length} · Успешность ${percent}%</p><div class="results-columns"><section class="card"><h2>Вспомнил</h2>${resultList(good, false)}</section><section class="card"><h2>Не вспомнил</h2>${resultList(bad, true)}</section></div><div class="review-actions"><button id="retry" ${bad.length ? "" : "disabled"}>Повторить ошибки</button><button class="secondary" id="again">Начать заново</button><a href="/statistics.html"><button class="secondary">Перейти к статистике</button></a></div>`;
+    document.body.classList.add("results-page");
+    root.innerHTML = `<div class="results-summary"><h1>Результаты</h1><p class="lead">Проверено ${answers.length} · Вспомнил ${good.length} · Не вспомнил ${bad.length} · Успешность ${percent}%</p></div><div class="results-columns"><section class="card"><h2>Вспомнил</h2>${resultList(good, false)}</section><section class="card"><h2>Не вспомнил</h2>${resultList(bad, true)}</section></div><div class="review-actions"><button id="retry" ${bad.length ? "" : "disabled"}>Повторить ошибки</button><button class="secondary" id="again">Начать заново</button><a href="/statistics.html"><button class="secondary">Перейти к статистике</button></a></div>`;
     document.querySelector("#retry").onclick = () =>
       start(
         bad.map((item) => ({
