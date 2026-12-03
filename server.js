@@ -52,18 +52,19 @@ async function bodyOf(req) {
 }
 function json(res, status, data) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 
-function difficultWords(words, sessions) {
+function difficultWords(words, sessions, threshold) {
   const attempts = new Map();
-  const orderedSessions = [...sessions].sort((a, b) => String(a.createdAt || a.date).localeCompare(String(b.createdAt || b.date)));
-  for (const session of orderedSessions) {
+  for (const session of sessions) {
     for (const result of Array.isArray(session.results) ? session.results : []) {
-      if (!attempts.has(result.wordId)) attempts.set(result.wordId, []);
-      attempts.get(result.wordId).push(result.isCorrect);
+      const row = attempts.get(result.wordId) || { total: 0, correct: 0 };
+      row.total++;
+      if (result.isCorrect) row.correct++;
+      attempts.set(result.wordId, row);
     }
   }
   return words.filter(word => {
-    const recent = attempts.get(word.id)?.slice(-3);
-    return recent?.length && recent.every(isCorrect => !isCorrect);
+    const row = attempts.get(word.id);
+    return row && row.correct / row.total * 100 < threshold;
   });
 }
 
@@ -83,8 +84,10 @@ function createApp({ dataDir = path.join(__dirname, 'data') } = {}) {
       }
       if (url.pathname === '/api/sessions' && req.method === 'GET') return json(res, 200, await store.read('sessions'));
       if (url.pathname === '/api/review/difficult' && req.method === 'GET') {
+        const threshold = Number(url.searchParams.get('threshold'));
+        if (!Number.isFinite(threshold) || threshold < 0 || threshold > 100) throw Object.assign(new Error('Порог успешности должен быть от 0 до 100'), { status: 400 });
         const [words, sessions] = await Promise.all([store.read('words'), store.read('sessions')]);
-        return json(res, 200, difficultWords(words, sessions));
+        return json(res, 200, difficultWords(words, sessions, threshold));
       }
       if (url.pathname === '/api/sessions' && req.method === 'POST') {
         const body = await bodyOf(req); if (!Array.isArray(body.results) || !body.results.length || !body.results.every(r => typeof r.wordId === 'string' && typeof r.original === 'string' && typeof r.translation === 'string' && typeof r.isCorrect === 'boolean')) throw Object.assign(new Error('Некорректные результаты тестирования'), { status: 400 });
