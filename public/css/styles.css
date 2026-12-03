@@ -2,3 +2,4 @@
 .stat-tabs{display:flex;gap:8px;margin:28px 0 18px;border-bottom:1px solid var(--line)}.stat-tabs button{border-radius:7px 7px 0 0;background:transparent;color:var(--muted);margin-bottom:-1px}.stat-tabs button.active{background:#edf2ff;color:var(--accent);border-color:var(--line);border-bottom-color:#edf2ff}.sortable{background:transparent;color:var(--muted);padding:0;border:0;border-radius:0;font-size:13px}.sortable:hover{color:var(--accent)}
 .threshold-control{display:flex;align-items:center;gap:8px;margin-top:8px}.threshold-control input{width:90px}.threshold-control button{margin-left:auto}
 .word-filters{display:flex;gap:14px;align-items:center;margin:-4px 0 18px}.word-filters label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}.word-filters input{width:76px;padding:7px 9px}.success-rate{font-weight:750}
+.word-filters button{margin-left:auto}

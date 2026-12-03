@@ -143,4 +143,14 @@ document.addEventListener("keydown", (e) => {
   if (revealed && e.key === "ArrowLeft") answer(false);
   if (revealed && e.key === "ArrowRight") answer(true);
 });
+function filteredReviewWords() {
+  try {
+    const stored = sessionStorage.getItem("filtered-review-words");
+    sessionStorage.removeItem("filtered-review-words");
+    const words = stored ? JSON.parse(stored) : null;
+    return Array.isArray(words) && words.every((word) => typeof word.id === "string" && typeof word.original === "string" && typeof word.translation === "string") ? words : null;
+  } catch { return null; }
+}
 setup();
+const selectedWords = filteredReviewWords();
+if (selectedWords?.length) start(selectedWords);
