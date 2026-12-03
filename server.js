@@ -52,6 +52,21 @@ async function bodyOf(req) {
 }
 function json(res, status, data) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 
+function difficultWords(words, sessions) {
+  const attempts = new Map();
+  const orderedSessions = [...sessions].sort((a, b) => String(a.createdAt || a.date).localeCompare(String(b.createdAt || b.date)));
+  for (const session of orderedSessions) {
+    for (const result of Array.isArray(session.results) ? session.results : []) {
+      if (!attempts.has(result.wordId)) attempts.set(result.wordId, []);
+      attempts.get(result.wordId).push(result.isCorrect);
+    }
+  }
+  return words.filter(word => {
+    const recent = attempts.get(word.id)?.slice(-3);
+    return recent?.length && recent.every(isCorrect => !isCorrect);
+  });
+}
+
 function createApp({ dataDir = path.join(__dirname, 'data') } = {}) {
   const store = new Store(dataDir);
   const handler = async (req, res) => {
@@ -67,6 +82,10 @@ function createApp({ dataDir = path.join(__dirname, 'data') } = {}) {
         if (req.method === 'DELETE') { const deleted = await store.mutate('words', words => { const index = words.findIndex(w => w.id === parts[2]); if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 }); return words.splice(index, 1)[0]; }); return json(res, 200, deleted); }
       }
       if (url.pathname === '/api/sessions' && req.method === 'GET') return json(res, 200, await store.read('sessions'));
+      if (url.pathname === '/api/review/difficult' && req.method === 'GET') {
+        const [words, sessions] = await Promise.all([store.read('words'), store.read('sessions')]);
+        return json(res, 200, difficultWords(words, sessions));
+      }
       if (url.pathname === '/api/sessions' && req.method === 'POST') {
         const body = await bodyOf(req); if (!Array.isArray(body.results) || !body.results.length || !body.results.every(r => typeof r.wordId === 'string' && typeof r.original === 'string' && typeof r.translation === 'string' && typeof r.isCorrect === 'boolean')) throw Object.assign(new Error('Некорректные результаты тестирования'), { status: 400 });
         const correct = body.results.filter(r => r.isCorrect).length; const now = new Date();

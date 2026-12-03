@@ -24,8 +24,25 @@ function labels(word) {
 }
 function setup(message = "Выберите параметры и начните спокойное повторение.") {
   document.body.classList.remove("results-page");
-  root.innerHTML = `<h1>Повторение</h1><p class="lead">${message}</p><section class="card"><label for="amount">Количество слов</label><select id="amount" style="width:100%;margin-top:8px"><option value="10">10 слов</option><option value="20">20 слов</option><option value="50">50 слов</option><option value="all" selected>Все слова</option></select><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><button id="start">Начать повторение</button><p id="review-error" class="notice error"></p></section>`;
+  root.innerHTML = `<h1>Повторение</h1><p class="lead">${message}</p>
+  <section class="card"><div class="review-actions"><button class="secondary" id="start-difficult">Повторить проблемные слова</button></div></section>
+  <section class="card"><label for="amount">Количество слов</label><select id="amount" style="width:100%;margin-top:8px"><option value="10">10 слов</option><option value="20">20 слов</option><option value="50">50 слов</option><option value="all" selected>Все слова</option></select><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button id="start">Начать повторение</button></div><p id="review-error" class="notice error"></p></section>`;
   document.querySelector("#start").onclick = () => start();
+  document.querySelector("#start-difficult").onclick = () => startDifficult();
+}
+async function startDifficult() {
+  try {
+    const words = await api.difficultWords();
+    if (!words.length) {
+      document.querySelector("#review-error").textContent =
+        "Пока нет слов, которые не удалось вспомнить во всех последних попытках.";
+      return;
+    }
+    await start(words);
+  } catch (e) {
+    const error = root.querySelector("#review-error");
+    if (error) error.textContent = e.message;
+  }
 }
 async function start(custom) {
   try {
