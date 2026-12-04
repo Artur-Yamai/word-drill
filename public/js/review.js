@@ -25,16 +25,19 @@ function labels(word) {
 function setup(message = "Выберите параметры и начните спокойное повторение.") {
   document.body.classList.remove("results-page");
   root.innerHTML = `<h1>Повторение</h1><p class="lead">${message}</p>
-  <section class="card"><h2>Проблема с запоминанием</h2><label for="difficult-threshold">Добавлять слова с успешностью ниже</label><div class="threshold-control"><input id="difficult-threshold" type="number" min="0" max="100" value="60" inputmode="numeric"><span>%</span><button class="secondary" id="start-difficult">Повторить проблемные слова</button></div></section>
+  <section class="card"><h2>Проблема с запоминанием</h2><label for="difficult-threshold">Взять только слова, с успешностью ниже</label><div class="threshold-control"><input id="difficult-threshold" type="number" min="0" max="100" value="60" inputmode="numeric"><span>%</span></div><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="difficult-direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="difficult-direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button class="secondary" id="start-difficult">Повторить проблемные слова</button></div></section>
   <section class="card"><label for="amount">Количество слов</label><select id="amount" style="width:100%;margin-top:8px"><option value="10">10 слов</option><option value="20">20 слов</option><option value="50">50 слов</option><option value="all" selected>Все слова</option></select><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button id="start">Начать повторение</button></div><p id="review-error" class="notice error"></p></section>`;
   document.querySelector("#start").onclick = () => start();
   document.querySelector("#start-difficult").onclick = () => startDifficult();
 }
 async function startDifficult() {
   try {
-    const threshold = Number(document.querySelector("#difficult-threshold")?.value);
+    const threshold = Number(
+      document.querySelector("#difficult-threshold")?.value,
+    );
     if (!Number.isFinite(threshold) || threshold < 0 || threshold > 100) {
-      document.querySelector("#review-error").textContent = "Укажите процент от 0 до 100.";
+      document.querySelector("#review-error").textContent =
+        "Укажите процент от 0 до 100.";
       return;
     }
     const words = await api.difficultWords(threshold);
@@ -43,13 +46,16 @@ async function startDifficult() {
         "Нет слов с успешностью ниже выбранного процента.";
       return;
     }
-    await start(words);
+    const difficultDirection = document.querySelector(
+      'input[name="difficult-direction"]:checked',
+    )?.value;
+    await start(words, difficultDirection);
   } catch (e) {
     const error = root.querySelector("#review-error");
     if (error) error.textContent = e.message;
   }
 }
-async function start(custom) {
+async function start(custom, selectedDirection) {
   try {
     const words = custom || (await api.words());
     if (!words.length) {
@@ -58,6 +64,7 @@ async function start(custom) {
       return;
     }
     direction =
+      selectedDirection ||
       document.querySelector('input[name="direction"]:checked')?.value ||
       direction;
     const value = document.querySelector("#amount")?.value || "all";
@@ -148,8 +155,18 @@ function filteredReviewWords() {
     const stored = sessionStorage.getItem("filtered-review-words");
     sessionStorage.removeItem("filtered-review-words");
     const words = stored ? JSON.parse(stored) : null;
-    return Array.isArray(words) && words.every((word) => typeof word.id === "string" && typeof word.original === "string" && typeof word.translation === "string") ? words : null;
-  } catch { return null; }
+    return Array.isArray(words) &&
+      words.every(
+        (word) =>
+          typeof word.id === "string" &&
+          typeof word.original === "string" &&
+          typeof word.translation === "string",
+      )
+      ? words
+      : null;
+  } catch {
+    return null;
+  }
 }
 setup();
 const selectedWords = filteredReviewWords();
