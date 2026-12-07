@@ -28,6 +28,12 @@ function setup(message = "Выберите параметры и начните 
   <section class="card"><h2>Проблема с запоминанием</h2><label for="difficult-threshold">Взять только слова, с успешностью ниже</label><div class="threshold-control"><input id="difficult-threshold" type="number" min="0" max="100" value="60" inputmode="numeric"><span>%</span></div><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="difficult-direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="difficult-direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button class="secondary" id="start-difficult">Повторить проблемные слова</button></div></section>
   <section class="card"><label for="amount">Количество слов</label><select id="amount" style="width:100%;margin-top:8px"><option value="10">10 слов</option><option value="20">20 слов</option><option value="50">50 слов</option><option value="all" selected>Все слова</option></select><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button id="start">Начать повторение</button></div><p id="review-error" class="notice error"></p></section>`;
   document.querySelector("#start").onclick = () => start();
+  document
+    .querySelector("#amount")
+    .insertAdjacentHTML(
+      "afterend",
+      '<label class="new-words-option"><input id="only-new-words" type="checkbox"> Только новые слова (ещё не повторялись)</label>',
+    );
   document.querySelector("#start-difficult").onclick = () => startDifficult();
 }
 async function startDifficult() {
@@ -57,7 +63,20 @@ async function startDifficult() {
 }
 async function start(custom, selectedDirection) {
   try {
-    const words = custom || (await api.words());
+    const onlyNewWords = !custom && document.querySelector("#only-new-words")?.checked;
+    let words = custom || (await api.words());
+    if (onlyNewWords) {
+      const sessions = await api.sessions();
+      const attemptedWordIds = new Set(
+        sessions.flatMap((session) => (session.results || []).map((result) => result.wordId)),
+      );
+      words = words.filter((word) => !attemptedWordIds.has(word.id));
+    }
+    if (!words.length && onlyNewWords) {
+      document.querySelector("#review-error").textContent =
+        "Новых слов для повторения нет.";
+      return;
+    }
     if (!words.length) {
       document.querySelector("#review-error").textContent =
         "Сначала добавьте хотя бы одно слово в словарь.";
