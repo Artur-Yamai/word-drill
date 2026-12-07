@@ -63,6 +63,9 @@ async function startDifficult() {
 }
 async function start(custom, selectedDirection) {
   try {
+    // A retry starts from the results screen, whose compact full-height layout
+    // must not affect the regular review card.
+    document.body.classList.remove("results-page");
     const onlyNewWords = !custom && document.querySelector("#only-new-words")?.checked;
     let words = custom || (await api.words());
     if (onlyNewWords) {
