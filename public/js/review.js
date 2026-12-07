@@ -190,6 +190,14 @@ function filteredReviewWords() {
     return null;
   }
 }
+function filteredReviewDirection() {
+  const direction = sessionStorage.getItem("filtered-review-direction");
+  sessionStorage.removeItem("filtered-review-direction");
+  return direction === "original-to-translation" || direction === "translation-to-original"
+    ? direction
+    : undefined;
+}
 setup();
 const selectedWords = filteredReviewWords();
-if (selectedWords?.length) start(selectedWords);
+const selectedDirection = filteredReviewDirection();
+if (selectedWords?.length) start(selectedWords, selectedDirection);
