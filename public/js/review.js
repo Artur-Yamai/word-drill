@@ -22,10 +22,9 @@ function labels(word) {
     ? { prompt: word.original, answer: word.translation }
     : { prompt: word.translation, answer: word.original };
 }
-function setup(message = "Выберите параметры и начните спокойное повторение.") {
+function setup() {
   document.body.classList.remove("results-page");
-  root.innerHTML = `<h1>Повторение</h1><p class="lead">${message}</p>
-  <section class="card"><h2>Проблема с запоминанием</h2><label for="difficult-threshold">Взять только слова, с успешностью ниже</label><div class="threshold-control"><input id="difficult-threshold" type="number" min="0" max="100" value="60" inputmode="numeric"><span>%</span></div><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="difficult-direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="difficult-direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button class="secondary" id="start-difficult">Повторить проблемные слова</button></div></section>
+  root.innerHTML = `<section class="card"><h2>Проблема с запоминанием</h2><label for="difficult-threshold">Взять только слова, с успешностью ниже</label><div class="threshold-control"><input id="difficult-threshold" type="number" min="0" max="100" value="60" inputmode="numeric"><span>%</span></div><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="difficult-direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="difficult-direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button class="secondary" id="start-difficult">Повторить проблемные слова</button></div></section>
   <section class="card"><label for="amount">Количество слов</label><select id="amount" style="width:100%;margin-top:8px"><option value="10">10 слов</option><option value="20">20 слов</option><option value="50">50 слов</option><option value="all" selected>Все слова</option></select><fieldset class="direction"><legend>Направление проверки</legend><label><input type="radio" name="direction" value="original-to-translation" checked> Изучаемый язык → перевод</label><label><input type="radio" name="direction" value="translation-to-original"> Перевод → изучаемый язык</label></fieldset><div class="review-actions"><button id="start">Начать повторение</button></div><p id="review-error" class="notice error"></p></section>`;
   document.querySelector("#start").onclick = () => start();
   document
@@ -66,12 +65,15 @@ async function start(custom, selectedDirection) {
     // A retry starts from the results screen, whose compact full-height layout
     // must not affect the regular review card.
     document.body.classList.remove("results-page");
-    const onlyNewWords = !custom && document.querySelector("#only-new-words")?.checked;
+    const onlyNewWords =
+      !custom && document.querySelector("#only-new-words")?.checked;
     let words = custom || (await api.words());
     if (onlyNewWords) {
       const sessions = await api.sessions();
       const attemptedWordIds = new Set(
-        sessions.flatMap((session) => (session.results || []).map((result) => result.wordId)),
+        sessions.flatMap((session) =>
+          (session.results || []).map((result) => result.wordId),
+        ),
       );
       words = words.filter((word) => !attemptedWordIds.has(word.id));
     }
@@ -193,7 +195,8 @@ function filteredReviewWords() {
 function filteredReviewDirection() {
   const direction = sessionStorage.getItem("filtered-review-direction");
   sessionStorage.removeItem("filtered-review-direction");
-  return direction === "original-to-translation" || direction === "translation-to-original"
+  return direction === "original-to-translation" ||
+    direction === "translation-to-original"
     ? direction
     : undefined;
 }
