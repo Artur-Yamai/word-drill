@@ -40,6 +40,15 @@ class Store {
 }
 
 function cleanText(value) { return typeof value === 'string' ? value.trim() : ''; }
+function normalizedText(value) { return value.toLocaleLowerCase(); }
+function ensureUniqueWord(words, values, ignoredId) {
+  const comparable = words.filter(word => word.id !== ignoredId);
+  const hasOriginal = comparable.some(word => normalizedText(word.original) === normalizedText(values.original));
+  const hasTranslation = comparable.some(word => normalizedText(word.translation) === normalizedText(values.translation));
+  if (hasOriginal && hasTranslation) throw Object.assign(new Error('Слово на изучаемом языке и перевод уже есть в словаре'), { status: 409 });
+  if (hasOriginal) throw Object.assign(new Error('Слово на изучаемом языке уже есть в словаре'), { status: 409 });
+  if (hasTranslation) throw Object.assign(new Error('Такой перевод уже есть в словаре'), { status: 409 });
+}
 function localDate(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 function wordPayload(body) {
   const original = cleanText(body.original), translation = cleanText(body.translation);
@@ -76,10 +85,10 @@ function createApp({ dataDir = path.join(__dirname, 'data') } = {}) {
       if (url.pathname === '/api/words' && req.method === 'GET') return json(res, 200, await store.read('words'));
       if (url.pathname === '/api/words' && req.method === 'POST') {
         const values = wordPayload(await bodyOf(req));
-        const word = await store.mutate('words', words => { if (words.some(w => w.original.toLocaleLowerCase() === values.original.toLocaleLowerCase() && w.translation.toLocaleLowerCase() === values.translation.toLocaleLowerCase())) throw Object.assign(new Error('Такая запись уже существует'), { status: 409 }); const entry = { id: crypto.randomUUID(), ...values, createdAt: new Date().toISOString() }; words.push(entry); return entry; }); return json(res, 201, word);
+        const word = await store.mutate('words', words => { ensureUniqueWord(words, values); const entry = { id: crypto.randomUUID(), ...values, createdAt: new Date().toISOString() }; words.push(entry); return entry; }); return json(res, 201, word);
       }
       if (parts[0] === 'api' && parts[1] === 'words' && parts[2]) {
-        if (req.method === 'PUT') { const values = wordPayload(await bodyOf(req)); const entry = await store.mutate('words', words => { const index = words.findIndex(w => w.id === parts[2]); if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 }); if (words.some((w, i) => i !== index && w.original.toLocaleLowerCase() === values.original.toLocaleLowerCase() && w.translation.toLocaleLowerCase() === values.translation.toLocaleLowerCase())) throw Object.assign(new Error('Такая запись уже существует'), { status: 409 }); words[index] = { ...words[index], ...values }; return words[index]; }); return json(res, 200, entry); }
+        if (req.method === 'PUT') { const values = wordPayload(await bodyOf(req)); const entry = await store.mutate('words', words => { const index = words.findIndex(w => w.id === parts[2]); if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 }); ensureUniqueWord(words, values, parts[2]); words[index] = { ...words[index], ...values }; return words[index]; }); return json(res, 200, entry); }
         if (req.method === 'DELETE') { const deleted = await store.mutate('words', words => { const index = words.findIndex(w => w.id === parts[2]); if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 }); return words.splice(index, 1)[0]; }); return json(res, 200, deleted); }
       }
       if (url.pathname === '/api/sessions' && req.method === 'GET') return json(res, 200, await store.read('sessions'));
