@@ -2,6 +2,7 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
+const dictionaryLabels = require('./public/js/labels.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -45,14 +46,14 @@ function ensureUniqueWord(words, values, ignoredId) {
   const comparable = words.filter(word => word.id !== ignoredId);
   const hasOriginal = comparable.some(word => normalizedText(word.original) === normalizedText(values.original));
   const hasTranslation = comparable.some(word => normalizedText(word.translation) === normalizedText(values.translation));
-  if (hasOriginal && hasTranslation) throw Object.assign(new Error('Слово на изучаемом языке и перевод уже есть в словаре'), { status: 409 });
-  if (hasOriginal) throw Object.assign(new Error('Слово на изучаемом языке уже есть в словаре'), { status: 409 });
-  if (hasTranslation) throw Object.assign(new Error('Такой перевод уже есть в словаре'), { status: 409 });
+  if (hasOriginal && hasTranslation) throw Object.assign(new Error(`Слово на ${dictionaryLabels.originalPrepositional} и ${dictionaryLabels.translationLower} уже есть в словаре`), { status: 409 });
+  if (hasOriginal) throw Object.assign(new Error(`Слово на ${dictionaryLabels.originalPrepositional} уже есть в словаре`), { status: 409 });
+  if (hasTranslation) throw Object.assign(new Error(`Такой ${dictionaryLabels.translationLower} уже есть в словаре`), { status: 409 });
 }
 function localDate(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 function wordPayload(body) {
   const original = cleanText(body.original), translation = cleanText(body.translation);
-  if (!original || !translation) throw Object.assign(new Error('Заполните слово и перевод'), { status: 400 });
+  if (!original || !translation) throw Object.assign(new Error(`Заполните слово и ${dictionaryLabels.translationLower}`), { status: 400 });
   return { original, translation };
 }
 async function bodyOf(req) {
