@@ -143,12 +143,15 @@ function localDate(date = new Date()) {
 }
 async function finish() {
   try {
+    const previousSessions = await api.sessions();
     await api.addSession({ date: localDate(), direction, results: answers });
     const good = answers.filter((a) => a.isCorrect),
       bad = answers.filter((a) => !a.isCorrect),
-      percent = Math.round((good.length / answers.length) * 100);
+      percent = Math.round((good.length / answers.length) * 100),
+      answerProgress = progressAfterAnswers(previousSessions, answers);
     document.body.classList.add("results-page");
-    root.innerHTML = `<div class="results-summary"><h1>Результаты</h1><p class="lead">Проверено ${answers.length} · Вспомнил ${good.length} · Не вспомнил ${bad.length} · Успешность ${percent}%</p></div><div class="results-columns"><section class="card"><h2>Вспомнил</h2>${resultList(good, false)}</section><section class="card"><h2>Не вспомнил</h2>${resultList(bad, true)}</section></div><div class="review-actions"><button id="retry" ${bad.length ? "" : "disabled"}>Повторить ошибки</button><button class="secondary" id="again">Начать заново</button><a href="/statistics.html"><button class="secondary">Перейти к статистике</button></a></div>`;
+    root.innerHTML = `<div class="results-summary"><h1>Результаты</h1><p class="lead">Проверено ${answers.length} · Вспомнил ${good.length} · Не вспомнил ${bad.length} · Успешность ${percent}%</p></div><section class="card results-table-card"><div class="result-filter" role="group" aria-label="Фильтр результатов"><button class="secondary active" type="button" data-result-filter="all">Все</button><button class="secondary" type="button" data-result-filter="good">Вспомнил</button><button class="secondary" type="button" data-result-filter="bad">Не вспомнил</button></div><div id="results-table-area"></div></section><div class="review-actions"><button id="retry" ${bad.length ? "" : "disabled"}>Повторить ошибки</button><button class="secondary" id="again">Начать заново</button><a href="/statistics.html"><button class="secondary">Перейти к статистике</button></a></div>`;
+    renderResultsTable(answers, answerProgress);
     document.querySelector("#retry").onclick = () =>
       start(
         bad.map((item) => ({
@@ -162,10 +165,70 @@ async function finish() {
     root.innerHTML = `<section class="card"><p class="error">Не удалось сохранить результаты: ${escapeText(e.message)}</p><button onclick="location.reload()">Попробовать снова</button></section>`;
   }
 }
-function resultList(items, bad) {
-  return items.length
-    ? `<div class="result-list">${items.map((i) => `<div class="result-item ${bad ? "bad" : ""}"><strong>${escapeText(i.original)}</strong><br><span>${escapeText(i.translation)}</span></div>`).join("")}</div>`
-    : '<p class="empty">Нет слов</p>';
+function progressAfterAnswers(sessions, results) {
+  const stats = new Map();
+  const stateFor = (wordId) => {
+    if (!stats.has(wordId)) stats.set(wordId, { total: 0, correct: 0, streak: 0 });
+    return stats.get(wordId);
+  };
+  [...sessions]
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .filter((session) => session.direction === direction)
+    .forEach((session) => (session.results || []).forEach((result) => {
+      const state = stateFor(result.wordId);
+      state.total++;
+      if (result.isCorrect) { state.correct++; state.streak++; }
+      else state.streak = 0;
+    }));
+  return new Map(results.map((result) => {
+    const state = stateFor(result.wordId);
+    const before = { streak: state.streak, percent: state.total ? Math.round(state.correct / state.total * 100) : 0 };
+    state.total++;
+    if (result.isCorrect) { state.correct++; state.streak++; }
+    else state.streak = 0;
+    return [result, { before, after: { streak: state.streak, percent: Math.round(state.correct / state.total * 100) } }];
+  }));
+}
+function renderResultsTable(results, progress) {
+  const area = document.querySelector("#results-table-area");
+  const buttons = [...document.querySelectorAll("[data-result-filter]")];
+  const columns = [
+    { key: "original", label: "Слово", value: (result) => result.original },
+    { key: "translation", label: "Перевод", value: (result) => result.translation },
+    { key: "streakBefore", label: "Было", value: (result) => progress.get(result).before.streak },
+    { key: "streakAfter", label: "Стало", value: (result) => progress.get(result).after.streak },
+    { key: "percentBefore", label: "Было", value: (result) => progress.get(result).before.percent },
+    { key: "percentAfter", label: "Стало", value: (result) => progress.get(result).after.percent },
+  ];
+  let sort;
+  const sortableHeader = (key) => {
+    const column = columns.find((item) => item.key === key);
+    const active = sort?.key === key;
+    const indicator = active ? (sort.direction === "asc" ? " ↑" : " ↓") : "";
+    return `<button class="sortable${active ? " active" : ""}" type="button" data-result-sort="${key}" aria-label="Сортировать: ${column.label}">${column.label}${indicator}</button>`;
+  };
+  const render = (filter) => {
+    buttons.forEach((button) => button.classList.toggle("active", button.dataset.resultFilter === filter));
+    const rows = results
+      .filter((result) => filter === "all" || (filter === "good") === result.isCorrect)
+      .map((result, index) => ({ result, index }))
+      .sort((left, right) => {
+        if (!sort) return left.index - right.index;
+        const column = columns.find((item) => item.key === sort.key);
+        const leftValue = column.value(left.result), rightValue = column.value(right.result);
+        const compared = typeof leftValue === "string" ? leftValue.localeCompare(rightValue, "ru-RU", { sensitivity: "base" }) : leftValue - rightValue;
+        return compared ? (sort.direction === "asc" ? compared : -compared) : left.index - right.index;
+      })
+      .map((item) => item.result);
+    area.innerHTML = `<table class="results-table"><thead><tr><th rowspan="2">${sortableHeader("original")}</th><th rowspan="2">${sortableHeader("translation")}</th><th colspan="2">Подряд удачных</th><th colspan="2">Успешность</th></tr><tr><th>${sortableHeader("streakBefore")}</th><th>${sortableHeader("streakAfter")}</th><th>${sortableHeader("percentBefore")}</th><th>${sortableHeader("percentAfter")}</th></tr></thead><tbody>${rows.map((result) => { const change = progress.get(result); return `<tr class="result-row ${result.isCorrect ? "good" : "bad"}"><td>${escapeText(result.original)}</td><td>${escapeText(result.translation)}</td><td>${change.before.streak}</td><td>${change.after.streak}</td><td>${change.before.percent}%</td><td>${change.after.percent}%</td></tr>`; }).join("")}</tbody></table>`;
+    area.querySelectorAll("[data-result-sort]").forEach((button) => button.onclick = () => {
+      const key = button.dataset.resultSort;
+      sort = sort?.key !== key ? { key, direction: "asc" } : sort.direction === "asc" ? { key, direction: "desc" } : undefined;
+      render(filter);
+    });
+  };
+  buttons.forEach((button) => button.onclick = () => render(button.dataset.resultFilter));
+  render("all");
 }
 document.addEventListener("keydown", (e) => {
   if (!deck.length || position >= deck.length) return;
