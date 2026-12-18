@@ -38,6 +38,16 @@ class Store {
     this.queue = task.catch(() => {});
     return task;
   }
+  mutateMany(names, change) {
+    const task = this.queue.then(async () => {
+      const values = Object.fromEntries(await Promise.all(names.map(async name => [name, await this.read(name)])));
+      const result = await change(values);
+      await Promise.all(names.map(name => this._write(name, values[name])));
+      return result;
+    });
+    this.queue = task.catch(() => {});
+    return task;
+  }
 }
 
 function cleanText(value) { return typeof value === 'string' ? value.trim() : ''; }
@@ -90,7 +100,26 @@ function createApp({ dataDir = path.join(__dirname, 'data') } = {}) {
       }
       if (parts[0] === 'api' && parts[1] === 'words' && parts[2]) {
         if (req.method === 'PUT') { const values = wordPayload(await bodyOf(req)); const entry = await store.mutate('words', words => { const index = words.findIndex(w => w.id === parts[2]); if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 }); ensureUniqueWord(words, values, parts[2]); words[index] = { ...words[index], ...values }; return words[index]; }); return json(res, 200, entry); }
-        if (req.method === 'DELETE') { const deleted = await store.mutate('words', words => { const index = words.findIndex(w => w.id === parts[2]); if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 }); return words.splice(index, 1)[0]; }); return json(res, 200, deleted); }
+        if (req.method === 'DELETE') {
+          const deleted = await store.mutateMany(['words', 'sessions'], ({ words, sessions }) => {
+            const index = words.findIndex(w => w.id === parts[2]);
+            if (index < 0) throw Object.assign(new Error('Запись не найдена'), { status: 404 });
+            const word = words.splice(index, 1)[0];
+            for (let sessionIndex = sessions.length - 1; sessionIndex >= 0; sessionIndex--) {
+              const session = sessions[sessionIndex];
+              const results = Array.isArray(session.results) ? session.results.filter(result => result.wordId !== word.id) : [];
+              if (!results.length) { sessions.splice(sessionIndex, 1); continue; }
+              if (results.length !== session.results.length) {
+                session.results = results;
+                session.total = results.length;
+                session.correct = results.filter(result => result.isCorrect).length;
+                session.incorrect = session.total - session.correct;
+              }
+            }
+            return word;
+          });
+          return json(res, 200, deleted);
+        }
       }
       if (url.pathname === '/api/sessions' && req.method === 'GET') return json(res, 200, await store.read('sessions'));
       if (url.pathname === '/api/review/difficult' && req.method === 'GET') {
