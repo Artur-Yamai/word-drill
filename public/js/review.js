@@ -150,11 +150,19 @@ async function finish() {
       percent = Math.round((good.length / answers.length) * 100),
       answerProgress = progressAfterAnswers(previousSessions, answers);
     document.body.classList.add("results-page");
-    root.innerHTML = `<div class="results-summary"><h1>Результаты</h1><p class="lead">Проверено ${answers.length} · Вспомнил ${good.length} · Не вспомнил ${bad.length} · Успешность ${percent}%</p></div><section class="card results-table-card"><div class="result-filter" role="group" aria-label="Фильтр результатов"><button class="secondary active" type="button" data-result-filter="all">Все</button><button class="secondary" type="button" data-result-filter="good">Вспомнил</button><button class="secondary" type="button" data-result-filter="bad">Не вспомнил</button></div><div id="results-table-area"></div></section><div class="review-actions"><button id="retry" ${bad.length ? "" : "disabled"}>Повторить ошибки</button><button class="secondary" id="again">Начать заново</button><a href="/statistics.html"><button class="secondary">Перейти к статистике</button></a></div>`;
+    root.innerHTML = `<div class="results-summary"><h1>Результаты</h1><p class="lead">Проверено ${answers.length} · Вспомнил ${good.length} · Не вспомнил ${bad.length} · Успешность ${percent}%</p></div><section class="card results-table-card"><div class="result-filter" role="group" aria-label="Фильтр результатов"><button class="secondary active" type="button" data-result-filter="all">Все</button><button class="secondary" type="button" data-result-filter="good">Вспомнил</button><button class="secondary" type="button" data-result-filter="bad">Не вспомнил</button></div><div id="results-table-area"></div></section><div class="review-actions"><button id="retry" ${bad.length ? "" : "disabled"}>Повторить ошибки</button><button class="secondary" id="retry-all">Повторить все слова</button><button class="secondary" id="again">Начать заново</button><a href="/statistics.html"><button class="secondary">Перейти к статистике</button></a></div>`;
     renderResultsTable(answers, answerProgress);
     document.querySelector("#retry").onclick = () =>
       start(
         bad.map((item) => ({
+          id: item.wordId,
+          original: item.original,
+          translation: item.translation,
+        })),
+      );
+    document.querySelector("#retry-all").onclick = () =>
+      start(
+        answers.map((item) => ({
           id: item.wordId,
           original: item.original,
           translation: item.translation,
